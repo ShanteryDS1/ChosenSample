@@ -1,0 +1,176 @@
+#===============================================================================
+# Lattice Diamond LPF Constraints for ChosenSample (K01 Board)
+# Device : LCMXO1200C-3T100C (Schematic OPN: LCMXO1200C-3TN100C)
+# All I/O banks used by this design (Banks 0,1,2,3,5,6,7) run at VCC3V3 (3.3 V).
+#===============================================================================
+
+BLOCK RESETPATHS ;
+BLOCK ASYNCPATHS ;
+
+#-------------------------------------------------------------------------------
+# Clock Frequency Constraints
+# Constrain both clocks to 48 MHz (max CY7C68013A CLKOUT / IFCLK frequency)
+# so timing closes for 12 MHz, 24 MHz, 30 MHz, and 48 MHz operation.
+#-------------------------------------------------------------------------------
+FREQUENCY PORT "usb_clko"  48.000000 MHz ;
+FREQUENCY PORT "usb_ifclk" 48.000000 MHz ;
+
+#-------------------------------------------------------------------------------
+# Clock & Reset (Banks 6, 7)
+#-------------------------------------------------------------------------------
+LOCATE COMP "usb_clko"      SITE "24" ;  # PL15A(T*)/LLM0_PLLT_IN_A (U2 CLKOUT)
+LOCATE COMP "usb_ifclk"     SITE "25" ;  # PL15B(C*)/LLM0_PLLC_IN_A (U2 IFCLK)
+LOCATE COMP "usb_reset2_n"  SITE "8"  ;  # PL6B(C*)/GSRN (SW1 / RC POR)
+
+IOBUF PORT "usb_clko"       IO_TYPE=LVCMOS33 ;
+IOBUF PORT "usb_ifclk"      IO_TYPE=LVCMOS33 ;
+IOBUF PORT "usb_reset2_n"   IO_TYPE=LVCMOS33 ;
+
+#-------------------------------------------------------------------------------
+# User Switches (Bank 6, active-low with external pull-ups)
+#-------------------------------------------------------------------------------
+LOCATE COMP "sw2_n"         SITE "14" ;  # PL9C (SW2 B3FS-1000 pushbutton)
+LOCATE COMP "dip_sw_n[0]"   SITE "23" ;  # PL14B(C*) XO_K5_IDC20 (SW3-1)
+LOCATE COMP "dip_sw_n[1]"   SITE "22" ;  # PL14A(T*) XO_K4_IDC21 (SW3-2)
+LOCATE COMP "dip_sw_n[2]"   SITE "21" ;  # PL13C     XO_M5_IDC22 (SW3-3)
+LOCATE COMP "dip_sw_n[3]"   SITE "19" ;  # PL11C     XO_M4_IDC23 (SW3-4)
+
+IOBUF PORT "sw2_n"          IO_TYPE=LVCMOS33 PULLMODE=NONE ;
+IOBUF PORT "dip_sw_n[0]"    IO_TYPE=LVCMOS33 PULLMODE=NONE ;
+IOBUF PORT "dip_sw_n[1]"    IO_TYPE=LVCMOS33 PULLMODE=NONE ;
+IOBUF PORT "dip_sw_n[2]"    IO_TYPE=LVCMOS33 PULLMODE=NONE ;
+IOBUF PORT "dip_sw_n[3]"    IO_TYPE=LVCMOS33 PULLMODE=NONE ;
+
+#-------------------------------------------------------------------------------
+# AD7914BRUZ 4-ch 10-bit SPI ADC (U5, Bank 5)
+#-------------------------------------------------------------------------------
+LOCATE COMP "adc_sclk"      SITE "30" ;  # PB3B    (U5 pin 1 SCLK)
+LOCATE COMP "adc_din"       SITE "31" ;  # PB4A(T) (U5 pin 2 DIN)
+LOCATE COMP "adc_dout"      SITE "32" ;  # PB4B(C) (U5 pin 14 DOUT)
+LOCATE COMP "adc_cs_n"      SITE "37" ;  # PB6E(T) (U5 pin 3 -CS)
+
+IOBUF PORT "adc_sclk"       IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "adc_din"        IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "adc_dout"       IO_TYPE=LVCMOS33 PULLMODE=NONE ;
+IOBUF PORT "adc_cs_n"       IO_TYPE=LVCMOS33 DRIVE=8 ;
+
+#-------------------------------------------------------------------------------
+# TLP281-4 4-ch Photocoupler Outputs (PC1 -> CN2 PC0..PC3, Banks 7 & 6)
+# Each channel drives a 560-ohm series resistor (~5.9 mA @ 3.3 V).
+#-------------------------------------------------------------------------------
+LOCATE COMP "ch_out[0]"     SITE "13" ;  # PL8D(C)   CH0 -> PC1-1
+LOCATE COMP "ch_out[1]"     SITE "15" ;  # PL10A(T*) CH1 -> PC1-3
+LOCATE COMP "ch_out[2]"     SITE "16" ;  # PL10B(C*) CH2 -> PC1-5
+LOCATE COMP "ch_out[3]"     SITE "18" ;  # PL11B     CH3 -> PC1-7
+
+IOBUF PORT "ch_out[0]"      IO_TYPE=LVCMOS33 DRIVE=12 ;
+IOBUF PORT "ch_out[1]"      IO_TYPE=LVCMOS33 DRIVE=12 ;
+IOBUF PORT "ch_out[2]"      IO_TYPE=LVCMOS33 DRIVE=12 ;
+IOBUF PORT "ch_out[3]"      IO_TYPE=LVCMOS33 DRIVE=12 ;
+
+#-------------------------------------------------------------------------------
+# 40-pin Extension Header Digital Outputs (CN2 LPT_1..LPT_16, Banks 7 & 0)
+#-------------------------------------------------------------------------------
+LOCATE COMP "lpt_out[0]"    SITE "12" ;  # PL8C(T)  LPT_1
+LOCATE COMP "lpt_out[1]"    SITE "11" ;  # PL7D(C)  LPT_2
+LOCATE COMP "lpt_out[2]"    SITE "10" ;  # PL7C(T)  LPT_3
+LOCATE COMP "lpt_out[3]"    SITE "7"  ;  # PL6A(T*) LPT_4
+LOCATE COMP "lpt_out[4]"    SITE "5"  ;  # PL4B     LPT_5
+LOCATE COMP "lpt_out[5]"    SITE "4"  ;  # PL3D(C)  LPT_6
+LOCATE COMP "lpt_out[6]"    SITE "3"  ;  # PL3C(T)  LPT_7
+LOCATE COMP "lpt_out[7]"    SITE "2"  ;  # PL2B(C)  LPT_8
+LOCATE COMP "lpt_out[8]"    SITE "1"  ;  # PL2A(T)  LPT_9
+LOCATE COMP "lpt_out[9]"    SITE "99" ;  # PT2A(T)  LPT_10
+LOCATE COMP "lpt_out[10]"   SITE "98" ;  # PT2B(C)  LPT_11
+LOCATE COMP "lpt_out[11]"   SITE "97" ;  # PT3B     LPT_12
+LOCATE COMP "lpt_out[12]"   SITE "96" ;  # PT3C(T)  LPT_13
+LOCATE COMP "lpt_out[13]"   SITE "95" ;  # PT3D(C)  LPT_14
+LOCATE COMP "lpt_out[14]"   SITE "93" ;  # PT4B     LPT_15
+LOCATE COMP "lpt_out[15]"   SITE "92" ;  # PT5B     LPT_16
+
+IOBUF PORT "lpt_out[0]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[1]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[2]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[3]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[4]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[5]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[6]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[7]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[8]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[9]"     IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[10]"    IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[11]"    IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[12]"    IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[13]"    IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[14]"    IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "lpt_out[15]"    IO_TYPE=LVCMOS33 DRIVE=8 ;
+
+#-------------------------------------------------------------------------------
+# CY7C68013A FX2LP 16-bit Slave FIFO Interface (U2, Banks 0, 1, 2, 3)
+#-------------------------------------------------------------------------------
+LOCATE COMP "usb_ctl0"      SITE "77" ;  # PT11C     CTL0/FLAGA
+LOCATE COMP "usb_rdy0"      SITE "52" ;  # PR15B(C*) RDY0/SLRD#
+LOCATE COMP "usb_rdy1"      SITE "51" ;  # PR16B     RDY1/SLWR#
+LOCATE COMP "usb_pa2"       SITE "71" ;  # PR4D      PA2/SLOE#
+LOCATE COMP "usb_pa4"       SITE "68" ;  # PR6B(C*)  PA4/FIFOADR0
+LOCATE COMP "usb_pa5"       SITE "67" ;  # PR6C      PA5/FIFOADR1
+LOCATE COMP "usb_pa6"       SITE "65" ;  # PR8A(T*)  PA6/PKTEND#
+LOCATE COMP "usb_pa7"       SITE "64" ;  # PR8B(C*)  PA7/FLAGD/SLCS#
+
+LOCATE COMP "usb_pb[0]"     SITE "87" ;  # PT6F/PCLK1_0 PB0/FD0
+LOCATE COMP "usb_pb[1]"     SITE "86" ;  # PT7D/PCLK1_1 PB1/FD1
+LOCATE COMP "usb_pb[2]"     SITE "85" ;  # PT8A(T)      PB2/FD2
+LOCATE COMP "usb_pb[3]"     SITE "84" ;  # PT8B(C)      PB3/FD3
+LOCATE COMP "usb_pb[4]"     SITE "82" ;  # PT9A         PB4/FD4
+LOCATE COMP "usb_pb[5]"     SITE "81" ;  # PT9E         PB5/FD5
+LOCATE COMP "usb_pb[6]"     SITE "79" ;  # PT11A(T)     PB6/FD6
+LOCATE COMP "usb_pb[7]"     SITE "78" ;  # PT11B(C)     PB7/FD7
+
+LOCATE COMP "usb_pd[0]"     SITE "62" ;  # PR9B(C*)     PD0/FD8
+LOCATE COMP "usb_pd[1]"     SITE "61" ;  # PR10A(T*)    PD1/FD9
+LOCATE COMP "usb_pd[2]"     SITE "60" ;  # PR10B(C*)    PD2/FD10
+LOCATE COMP "usb_pd[3]"     SITE "58" ;  # PR12A(T*)    PD3/FD11
+LOCATE COMP "usb_pd[4]"     SITE "57" ;  # PR12B(C*)    PD4/FD12
+LOCATE COMP "usb_pd[5]"     SITE "55" ;  # PR14A(T*)    PD5/FD13
+LOCATE COMP "usb_pd[6]"     SITE "54" ;  # PR14B(C*)    PD6/FD14
+LOCATE COMP "usb_pd[7]"     SITE "53" ;  # PR15A(T*)    PD7/FD15
+
+IOBUF PORT "usb_ctl0"       IO_TYPE=LVCMOS33 PULLMODE=DOWN ;
+IOBUF PORT "usb_rdy0"       IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_rdy1"       IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pa2"        IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pa4"        IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pa5"        IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pa6"        IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pa7"        IO_TYPE=LVCMOS33 DRIVE=8 ;
+
+IOBUF PORT "usb_pb[0]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[1]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[2]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[3]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[4]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[5]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[6]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pb[7]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+
+IOBUF PORT "usb_pd[0]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[1]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[2]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[3]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[4]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[5]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[6]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+IOBUF PORT "usb_pd[7]"      IO_TYPE=LVCMOS33 DRIVE=8 ;
+
+#-------------------------------------------------------------------------------
+# Unused Board Pins (Reference Only - Left High-Z by Default)
+#   USB_SCL     : SITE "89" (PT6C)   USB_SDA     : SITE "88" (PT6D)
+#   USB_PA0     : SITE "73" (PR4A)   USB_PA1     : SITE "72" (PR4B)
+#   USB_PA3     : SITE "69" (PR6A)   USB_CTL1    : SITE "75" (PR2A)
+#   USB_CTL2    : SITE "74" (PR2B)   USB_WAKEUP  : SITE "63" (PR9A)
+#   CN1 JTAG (Bank 4 powered by JTAG_VCC via JP2/JP3):
+#     WARNING: SITE "39" is tied directly to JTAG_VCC - NEVER drive as output!
+#     JTAG_TMS  : SITE "40"   JTAG_TRST : SITE "42"   JTAG_TCK  : SITE "43"
+#     JTAG_TDI  : SITE "45"   JTAG_TDO  : SITE "46"   JTAG_PROG : SITE "48"
+#     JTAG_DONE : SITE "49"   JTAG_INIT : SITE "38" (Bank 5)
+#-------------------------------------------------------------------------------

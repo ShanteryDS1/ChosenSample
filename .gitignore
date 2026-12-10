@@ -1,0 +1,21 @@
+# Lattice Diamond intermediate & build outputs
+impl1/
+*_tcr.dir/
+*.ccl
+*.html
+*.dmp
+*.log
+promote.xml
+reportview.xml
+.floorplanner.ini
+.run_manager.ini
+.setting.ini
+.spreadsheet_view.ini
+.spread_sheet.ini
+
+# ModelSim simulation artifacts
+sim/work/
+sim/transcript
+sim/*.wlf
+sim/*.vcd
+sim/*.vstf
