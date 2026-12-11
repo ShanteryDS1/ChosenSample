@@ -96,6 +96,27 @@ ChosenSample/
 │   └── run_build.ps1         # Diamond CUI ビルド実行ラッパー
 ├── impl1/                    # ビルド生成物（レポート・.bit・.jed）
 ├── app/                      # FX2LP 側 Windows A/D モニタアプリ & FX2LP ファームウェア
+│   ├── bin/
+│   │   ├── ChosenAdcMonitor.exe  # ビルド済み Windows 実行ファイル (.NET Framework 4.8)
+│   │   ├── CyUSB.dll             # Cypress CyUSB .NET ライブラリ (v1.2.2.0)
+│   │   └── slave_fifo_ep6.hex    # 同梱 FX2LP Slave FIFO ファームウェア
+│   ├── src/
+│   │   ├── Program.cs            # エントリポイント (DPI 対応)
+│   │   ├── MainForm.cs           # メイン GUI (4ch カード・波形・FW 書込・CSV 記録・デモ)
+│   │   ├── WaveformPanel.cs      # 4ch リアルタイム波形オシロスコープ描画
+│   │   ├── Fx2UsbClient.cs       # CyUSB.dll ラッパー (PnP 検出・EP6 IN 受信・LoadRAM)
+│   │   └── AdcPacketDecoder.cs   # 16-bit LE Slave FIFO デコーダ・自動同期・統計管理
+│   ├── fx2lp_fw/
+│   │   ├── slave_fifo_ep6.c      # FX2LP 8051 Slave FIFO ファームウェアソース (SDCC)
+│   │   ├── build_fw.ps1          # SDCC ビルドスクリプト
+│   │   └── slave_fifo_ep6.hex    # コンパイル済み Intel HEX
+│   ├── tests/
+│   │   └── AdcPacketDecoderTests.cs # パケットデコーダ単体テスト
+│   ├── lib/CyUSB.dll             # 参照用 CyUSB.dll
+│   ├── ChosenAdcMonitor.csproj   # Visual Studio / MSBuild プロジェクトファイル
+│   ├── build_app.ps1             # Windows アプリビルドスクリプト (csc.exe)
+│   ├── run_tests.ps1             # デコーダ単体テスト実行スクリプト
+│   └── README.md                 # アプリ単体ドキュメント
 └── README.md                 # 本ドキュメント
 ```
 
@@ -129,18 +150,78 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run_build.ps1 -Recreate
 
 Lattice Diamond GUI（`D:\lscc\diamond\3.12\bin\nt64\pnmain.exe`）で `ChosenSample.ldf` を開くと、ソース階層・LPF ピン配置・ビルド結果レポートをそのまま参照できます。
 
-### 5.4 Windows A/D モニタアプリ（`app/`）
+---
 
-Mode 3 で FX2LP 経由の A/D データを受信・表示する Windows アプリ（`app\bin\ChosenAdcMonitor.exe`）および FX2LP Slave FIFO ファームウェア（`app\fx2lp_fw\slave_fifo_ep6.hex`）を `app/` 配下に同梱しています。詳細は `app/README.md` を参照してください。
+## 6. FX2LP 側 Windows A/D モニタアプリ & FX2LP ファームウェア（`app/`）
+
+FPGA を **Mode 3（`SW3[2:1] = ON, ON`）** で動作させた際に、`CY7C68013A`（FX2LP）の 16-bit Slave FIFO（EP6 IN）経由で PC へ届く 4ch 10-bit A/D データをリアルタイム表示する Windows GUI アプリケーションと、対応する FX2LP 8051 ファームウェアを `app/` に同梱しています。
+
+### 6.1 アプリの主な機能（`ChosenAdcMonitor.exe`）
+
+- **4ch リアルタイム数値表示（`CH0/AN1` ～ `CH3/AN4`）**: 電圧値（`0.000 V` ～ `Vref`、既定 `3.300 V`、UI 上で変更可）、10-bit 生値（10 進 `0..1023` / 16 進 `0x000..0x3FF` / `%`）、`Min / Max / Avg` 統計、レベルバー
+- **4ch リアルタイム波形オシロスコープ**: GDI+ ダブルバッファリングによるちらつき防止描画、チャネル別表示 ON/OFF チェックボックス
+- **FX2LP RAM ファームウェア書き込み（`FX2LP FW書込`）**: K01 ボードは EEPROM 非搭載のため、同梱の `slave_fifo_ep6.hex` を `CyFX2Device.LoadRAM()` 経由で FX2LP 内部 RAM へワンクリック転送可能
+- **CSV ロギング（`CSV記録`）**: 経過時間および 4ch の生値・電圧値を CSV ファイルへ保存
+- **デモ波形モード（`デモ波形`）**: K01 ボード未接続時でも、FPGA Mode 3 と同一の 16-bit パケット形式で模擬入力して UI・デコーダ動作を確認可能
+
+### 6.2 USB Slave FIFO 通信仕様（FPGA Mode 3 ↔ FX2LP ↔ Windows）
+
+- **FX2LP ファームウェア設定（`app/fx2lp_fw/slave_fifo_ep6.c`）**:
+  - `USBCS.RENUM = 0`（デフォルト `VID:0x04B4 / PID:0x8613` のまま再列挙せず CyUSB ドライバで即利用、`AltIntfc = 1` で EP6 Bulk IN `0x86` を使用）
+  - `CPUCS = 0x02`: `USB_CLKO` = 12 MHz 出力（FPGA Pin 24）
+  - `IFCONFIG = 0xA3`: `USB_IFCLK` = 30 MHz 内部生成出力（FPGA Pin 25）、同期 Slave FIFO モード
+  - `PORTACFG = 0x00` / `FIFOPINPOLAR = 0x00`: `SLCS#`, `SLWR#`, `SLRD#`, `SLOE#`, `PKTEND#`, `FLAGA` すべて Active-Low
+  - `PINFLAGSAB = 0x0E`: `FLAGA`（`USB_CTL0` / FPGA Pin 77）= EP6 Full Flag（空きあり = `1`、満杯 = `0`）
+  - `EP6CFG = 0xE0` / `EP6FIFOCFG = 0x0D`: EP6 Bulk IN、16-bit（`WORDWIDE = 1`）、`AUTOIN = 1`（High-Speed 512B / Full-Speed 64B 自動切替）
+- **16-bit ワード形式（Little-Endian: 下位バイト `FD[7:0] = USB_PB` → 上位バイト `FD[15:8] = USB_PD`）**:
+  - `bit[15:14]` = `2'b10`（フレームヘッダ）
+  - `bit[13:12]` = チャネル番号 `0..3`（`AN1..AN4`）
+  - `bit[11:10]` = `2'b00`（予約 0）
+  - `bit[9:0]` = 10-bit ストレートバイナリ A/D 変換値（`0..1023`）
+
+### 6.3 実行手順
+
+1. **実機で使う場合**:
+   1. `impl1\ChosenSample_impl1.bit` または `.jed` を FPGA へ書き込み、`SW3[2:1]` を **Mode 3（ON, ON）** に設定します。
+   2. K01 ボードの USB（`CN3`）を PC に接続します（Cypress `CyUSB` / `CyUSB3` ドライバを使用）。
+   3. `app\bin\ChosenAdcMonitor.exe` を起動し、**「FX2LP FW書込」** → **「受信開始」** の順に操作します（電源投入ごとに FW 書込が 1 回必要）。
+2. **ボード未接続で動作確認する場合**:
+   - `app\bin\ChosenAdcMonitor.exe` を起動し、**「デモ波形」** ボタンを押すと 4ch 模擬波形と数値・統計が表示されます。
+
+### 6.4 アプリ・FX2LP ファームウェアの再ビルドと単体テスト
+
+```powershell
+cd d:\AntigravityWork\Diamond\ChosenSample\app
+
+# Windows アプリの再ビルド (.NET Framework 4.8 標準の csc.exe を使用)
+powershell -ExecutionPolicy Bypass -File .\build_app.ps1
+
+# パケットデコーダ単体テストの実行
+powershell -ExecutionPolicy Bypass -File .\run_tests.ps1
+
+# FX2LP ファームウェアの再ビルド (SDCC を使用)
+powershell -ExecutionPolicy Bypass -File .\fx2lp_fw\build_fw.ps1
+```
 
 ---
 
-## 6. ビルド検証結果（実績）
+## 7. ビルド・検証結果（実績）
+
+### 7.1 FPGA ビルド・シミュレーション結果
 
 | 項目 | 結果 |
 | --- | --- |
+| ModelSim 機能検証 (`sim/run_sim.ps1`) | コンパイルエラー 0・警告 0 / Mode 0～3 全テスト **`ALL TESTS PASSED (0 errors)`** |
 | Synthesis (`lse`) | エラー 0、ラッチ推論 0、ビット幅不一致 0 |
 | Map (`ChosenSample_impl1.mrp`) | エラー 0、警告 0 / LUT4: **328 / 1200 (27%)**、Register: **357 / 1200 (30%)**、SLICE: **201 / 600 (34%)**、PIO: **56 / 73 (77%)**（56/56 ピンロック済） |
 | PAR (`ChosenSample_impl1.par`) | `All signals are completely routed.`（1624 / 1624 配線、未配線 0） |
 | Timing (`ChosenSample_impl1.twr`) | Setup エラー **0** / Hold エラー **0**（48 MHz 制約に対し `usb_clko` Fmax = **85.35 MHz**、`usb_ifclk` Fmax = **127.05 MHz**、Worst Setup Slack = **+9.116 ns**、Worst Hold Slack = **+0.273 ns**） |
 | Export (`Bitgen` + `ddtcmd`) | DRC エラー 0・警告 0、`impl1/ChosenSample_impl1.bit` および `impl1/ChosenSample_impl1.jed` 生成確認済 |
+
+### 7.2 Windows アプリ・FX2LP ファームウェア検証結果
+
+| 項目 | 結果 |
+| --- | --- |
+| FX2LP FW ビルド (`app/fx2lp_fw/build_fw.ps1`) | SDCC 4.2.0 コンパイル・リンク成功、`slave_fifo_ep6.hex` 生成確認済 |
+| Windows アプリビルド (`app/build_app.ps1`) | `.NET Framework 4.8 csc.exe /warn:4` エラー 0・警告 0、`app/bin/ChosenAdcMonitor.exe` 生成および `CyUSB.dll` 起動スモークテスト正常完了 |
+| デコーダ単体テスト (`app/run_tests.ps1`) | 16-bit LE エンコード/デコード、奇数バイト境界分割、1 バイトずれ自動再同期、統計・波形バッファの **全テスト PASS（0 errors）** |
